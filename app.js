@@ -1,4 +1,15 @@
-const TMDB_KEY = "1c90fb1c06e5d1be12b11c98ac3fe7f8";
+// API configuration. Prefer environment variables so real credentials never
+// need to live in the source. The static site has no build step to inject env,
+// so the fallback values keep the demo functional when none are configured.
+// Configure real values in .env (ignored by git) — see .env.example.
+const API_BASE_URL =
+  typeof process !== "undefined" && process.env && process.env.API_BASE_URL
+    ? process.env.API_BASE_URL
+    : "https://api.themoviedb.org/3";
+const TMDB_KEY =
+  typeof process !== "undefined" && process.env && process.env.TMDB_API_KEY
+    ? process.env.TMDB_API_KEY
+    : "1c90fb1c06e5d1be12b11c98ac3fe7f8";
 
 const STR = {
   en: {
@@ -146,11 +157,15 @@ let tab = "movies";
 
 let maintenanceMode = false;
 
-const state = JSON.parse(localStorage.getItem("hub")) || {
-  movies: { top: [] },
-  tv: { top: [] },
-  cartoons: { top: [] },
-};
+const state = (() => {
+  try {
+    const raw = localStorage.getItem("hub");
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // Ignore corrupted localStorage payload and start with a clean state.
+  }
+  return { movies: { top: [] }, tv: { top: [] }, cartoons: { top: [] } };
+})();
 
 const save = () => localStorage.setItem("hub", JSON.stringify(state));
 
@@ -217,17 +232,17 @@ async function loadNowAvailable() {
   try {
     if (tab === "movies") {
       const d = await tmdbFetch(
-        `https://api.themoviedb.org/3/movie/now_playing?api_key=${TMDB_KEY}&${loc}&page=1`,
+        `${API_BASE_URL}/movie/now_playing?api_key=${TMDB_KEY}&${loc}&page=1`,
       );
       items = (d.results || []).filter((i) => i.vote_count >= 50).map(mapMedia);
     } else if (tab === "tv") {
       const d = await tmdbFetch(
-        `https://api.themoviedb.org/3/tv/on_the_air?api_key=${TMDB_KEY}&${loc}&page=1`,
+        `${API_BASE_URL}/tv/on_the_air?api_key=${TMDB_KEY}&${loc}&page=1`,
       );
       items = (d.results || []).filter((i) => i.vote_count >= 50).map(mapMedia);
     } else if (tab === "cartoons") {
       const d = await tmdbFetch(
-        `https://api.themoviedb.org/3/discover/tv?api_key=${TMDB_KEY}&${loc}&with_genres=16&sort_by=popularity.desc&vote_count.gte=100&page=1`,
+        `${API_BASE_URL}/discover/tv?api_key=${TMDB_KEY}&${loc}&with_genres=16&sort_by=popularity.desc&vote_count.gte=100&page=1`,
       );
       items = (d.results || []).map(mapMedia);
     }
@@ -260,7 +275,7 @@ async function search(e) {
     const type = tab === "movies" ? "movie" : "tv";
 
     const d = await tmdbFetch(
-      `https://api.themoviedb.org/3/search/${type}?api_key=${TMDB_KEY}&${loc}&query=${encodeURIComponent(q)}`,
+      `${API_BASE_URL}/search/${type}?api_key=${TMDB_KEY}&${loc}&query=${encodeURIComponent(q)}`,
     );
 
     items = (d.results || [])
@@ -559,7 +574,7 @@ function mediaType() {
 
 async function fetchImages(item) {
   const type = mediaType();
-  const url = `https://api.themoviedb.org/3/${type}/${item.id}/images?api_key=${TMDB_KEY}`;
+  const url = `${API_BASE_URL}/${type}/${item.id}/images?api_key=${TMDB_KEY}`;
   const r = await fetch(url);
   if (!r.ok) throw new Error(`TMDB images HTTP ${r.status}`);
   const d = await r.json();

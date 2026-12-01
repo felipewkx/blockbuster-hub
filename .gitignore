@@ -1,0 +1,6 @@
+# Environment files
+# Ignore every local environment file (.env, .env.local, .env.production, ...)
+# but keep .env.example committed as a setup reference for new developers.
+.env
+.env.*
+!.env.example
